@@ -282,15 +282,53 @@ object AntigravityJsBridge {
             }
 
             // Snapshot Hub CSS theme (surfaces, bevel borders, radius, drop shadow, text)
+            // Stable 1.2.0 fix: the old version throttled snapshots to one
+            // per 10s and DROPPED any theme change that arrived inside the
+            // window (the observer fired once, hit the throttle, and never
+            // retried), observed only <html> attributes, and never told
+            // native whether the theme was dark — so the floating pill and
+            // Control Center kept stale colours, and the stale cached
+            // snapshot in SharedPreferences made the wrong colours survive
+            // restarts. Now: requests are debounced with a trailing call
+            // (never dropped), <html> and <body> are observed, an explicit
+            // isDark is detected and sent, and extra snapshots after page
+            // load catch a persisted theme applied late on restart.
             var lastThemeSnapAt = 0;
+            var themeSnapTimer = null;
             function isOpaqueColor(c) {
                 return c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)';
             }
+            function requestThemeSnapshot() {
+                if (themeSnapTimer) return;
+                var wait = Math.max(0, 1200 - (Date.now() - lastThemeSnapAt));
+                themeSnapTimer = setTimeout(function() {
+                    themeSnapTimer = null;
+                    snapshotHubTheme();
+                }, 250 + wait);
+            }
+            function detectIsDark(rootCs, bodyCs, surfaceBg) {
+                try {
+                    var cls = String(document.documentElement.className || '') + ' ' +
+                        String((document.body && document.body.className) || '');
+                    if (/(^|\s)dark(\s|$)/.test(cls)) return true;
+                    if (/(^|\s)light(\s|$)/.test(cls)) return false;
+                    var dt = document.documentElement.getAttribute('data-theme') ||
+                        document.documentElement.getAttribute('data-color-mode') || '';
+                    if (dt) return String(dt).toLowerCase().indexOf('dark') >= 0;
+                    var scheme = String(rootCs.colorScheme || bodyCs.colorScheme || '').toLowerCase();
+                    if (scheme.indexOf('dark') >= 0 && scheme.indexOf('light') < 0) return true;
+                    if (scheme.indexOf('light') >= 0 && scheme.indexOf('dark') < 0) return false;
+                } catch (e) {}
+                var m = String(surfaceBg || '').match(/[\d.]+/g);
+                if (m && m.length >= 3) {
+                    var lum = (0.299 * (+m[0]) + 0.587 * (+m[1]) + 0.114 * (+m[2])) / 255;
+                    return lum < 0.5;
+                }
+                return true;
+            }
             function snapshotHubTheme() {
-                var now = Date.now();
-                if (now - lastThemeSnapAt < 10000) return;
                 if (!document.body) return;
-                lastThemeSnapAt = now;
+                lastThemeSnapAt = Date.now();
                 try {
                     var bodyCs = getComputedStyle(document.body);
                     var rootCs = getComputedStyle(document.documentElement);
@@ -327,19 +365,28 @@ object AntigravityJsBridge {
                         shadowDp: hasShadow ? 14 : 10,
                         accentColor: accentColor || '',
                         textPrimary: textPrimary,
-                        textSecondary: textSecondary
+                        textSecondary: textSecondary,
+                        isDark: detectIsDark(rootCs, bodyCs, surfaceBg)
                     });
                 } catch (e) {}
             }
             setTimeout(snapshotHubTheme, 900);
+            setTimeout(requestThemeSnapshot, 3000);
+            setTimeout(requestThemeSnapshot, 7000);
             try {
                 var themeObs = new MutationObserver(function() {
-                    setTimeout(snapshotHubTheme, 250);
+                    requestThemeSnapshot();
                 });
                 themeObs.observe(document.documentElement, {
                     attributes: true,
                     attributeFilter: ['class', 'style', 'data-theme', 'data-color-mode']
                 });
+                if (document.body) {
+                    themeObs.observe(document.body, {
+                        attributes: true,
+                        attributeFilter: ['class', 'style', 'data-theme', 'data-color-mode']
+                    });
+                }
             } catch (e) {}
 
             // 1:1 Theme-matched Control Center button burned into Hub top header bar

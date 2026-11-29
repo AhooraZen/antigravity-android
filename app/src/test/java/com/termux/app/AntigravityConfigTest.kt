@@ -40,4 +40,28 @@ class AntigravityConfigTest {
             tempHome.deleteRecursively()
         }
     }
+
+    @Test
+    fun ensureDefaultPermissionPreset_doesNotSeedOnUpgradeWhenNoPresetChosen() {
+        // Simulates an upgrading user: a config file already exists (from a
+        // previous version) but no permission preset was ever chosen.
+        // The Turbo preset must NOT be seeded for them.
+        val tempHome = Files.createTempDirectory("agy_preset_upgrade_test").toFile()
+        try {
+            val configDir = File(tempHome, ".gemini/config")
+            assertTrue(configDir.mkdirs())
+            val cfg = File(configDir, "config.json")
+            val existingJson = """{"userSettings":{"voiceName":"Arlo"}}"""
+            cfg.writeText(existingJson)
+
+            assertFalse(AntigravityEngine.ensureDefaultPermissionPreset(tempHome))
+
+            val after = JSONObject(cfg.readText())
+            assertFalse(after.getJSONObject("userSettings").has("permissionPreset"))
+            assertEquals("Arlo", after.getJSONObject("userSettings").getString("voiceName"))
+            assertEquals(existingJson, cfg.readText())
+        } finally {
+            tempHome.deleteRecursively()
+        }
+    }
 }

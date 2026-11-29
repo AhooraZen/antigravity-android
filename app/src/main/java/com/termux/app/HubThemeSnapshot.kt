@@ -213,9 +213,23 @@ data class HubThemeSnapshot(
                     child.setTextColor(btnTextColor)
                 }
                 child is TextView -> {
+                    // Stable 1.2.0 fix: the old luminance test
+                    // (lum < 0.78 -> secondary) was not idempotent. The
+                    // layout's primary colour is a light colour, so it
+                    // classified correctly on first styling, but once a
+                    // light-theme snapshot had painted headings with the
+                    // dark primary #0F172A, any re-styling of the same view
+                    // reclassified them as secondary and washed them out.
+                    // Classify by identity instead: the layout's known
+                    // defaults keep their roles, and already-styled views
+                    // keep whichever snapshot colour they are closest to.
                     val current = child.currentTextColor
-                    val lum = (0.299 * Color.red(current) + 0.587 * Color.green(current) + 0.114 * Color.blue(current)) / 255.0
-                    val isSecondary = child.id == R.id.sheet_backup_status || lum < 0.78
+                    val isSecondary = when {
+                        child.id == R.id.sheet_backup_status -> true
+                        current == XML_TEXT_SECONDARY -> true
+                        current == XML_TEXT_PRIMARY -> false
+                        else -> colorDistance(current, textSecondary) < colorDistance(current, textPrimary)
+                    }
                     child.setTextColor(if (isSecondary) textSecondary else textPrimary)
                 }
             }
@@ -226,6 +240,12 @@ data class HubThemeSnapshot(
     companion object {
         private const val PREFS_NAME = "antigravity_prefs"
         private const val KEY_THEME_JSON = "hub_theme_snapshot_json"
+
+        // The Control Center layout's built-in text colours
+        // (@color/agy_text_primary / @color/agy_text_secondary). A freshly
+        // inflated view carrying one of these keeps that role.
+        private val XML_TEXT_PRIMARY: Int = Color.parseColor("#E6EAF0")
+        private val XML_TEXT_SECONDARY: Int = Color.parseColor("#94A3B8")
 
         private val PRIMARY_BUTTON_IDS = setOf(
             R.id.sheet_btn_add_account,

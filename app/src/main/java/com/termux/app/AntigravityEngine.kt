@@ -390,6 +390,13 @@ object AntigravityEngine {
             val configDir = File(homeDir, ".gemini/config")
             if (!configDir.exists()) configDir.mkdirs()
             val configFile = File(configDir, "config.json")
+            // Stable 1.2.0 fix: seed the Turbo preset ONLY on a true fresh
+            // install (no config file exists yet). An existing config means
+            // this is an upgrade / already-provisioned install; a user who
+            // never chose a preset must not have one silently imposed.
+            if (configFile.isFile) {
+                return@runCatching false
+            }
             val root = if (configFile.isFile) {
                 val raw = configFile.readText(Charsets.UTF_8).trim()
                 if (raw.isEmpty()) JSONObject() else JSONObject(raw)
@@ -725,9 +732,10 @@ object AntigravityEngine {
             startMutex.withLock {
                 if (forceProvision || !assetsProvisioned || !File("$BRIDGE_DIR/start_hub.sh").isFile) {
                     provisionBridgeAssets(context)
-                } else {
-                    ensureDefaultPermissionPreset()
                 }
+                // Already-provisioned installs intentionally do NOT re-seed
+                // the permission preset here (see ensureDefaultPermissionPreset:
+                // fresh installs only).
                 val pb = ProcessBuilder(BASH_BIN, "$BRIDGE_DIR/start_hub.sh")
                 pb.directory(File(HOME_DIR))
                 pb.environment().putAll(buildTermuxEnv())
