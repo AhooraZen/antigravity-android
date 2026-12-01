@@ -54,4 +54,42 @@ class AntigravityV121Test {
         assertTrue(AntigravityFileHelper.isTrustedHubUri("http://127.0.0.1:4400/"))
         assertFalse(AntigravityFileHelper.isTrustedHubUri("https://evil.example.com/"))
     }
+
+    @Test
+    fun isRemoteControlUrl_acceptsValidHttpsAndRejectsHttpOrSpoofed() {
+        assertTrue(AntigravityEngine.isRemoteControlUrl(AntigravityEngine.REMOTE_CONTROL_URL))
+        assertTrue(AntigravityEngine.isRemoteControlUrl("https://antigravity.google.com/session/123"))
+        assertTrue(AntigravityEngine.isRemoteControlUrl("https://sub.antigravity.google.com/"))
+        assertTrue(AntigravityEngine.isRemoteControlUrl("https://antigravity.google/"))
+        assertTrue(AntigravityEngine.isRemoteControlUrl("https://remote.antigravity.google/app"))
+
+        assertFalse(AntigravityEngine.isRemoteControlUrl("http://antigravity.google.com/"))
+        assertFalse(AntigravityEngine.isRemoteControlUrl("http://antigravity.google/"))
+        assertFalse(AntigravityEngine.isRemoteControlUrl("https://antigravity.google.com.evil.com/"))
+        assertFalse(AntigravityEngine.isRemoteControlUrl("https://evilantigravity.google.com/"))
+        assertFalse(AntigravityEngine.isRemoteControlUrl("https://antigravity.google.com@evil.com/"))
+        assertFalse(AntigravityEngine.isRemoteControlUrl("javascript:alert(1)"))
+        assertFalse(AntigravityEngine.isRemoteControlUrl(""))
+        assertFalse(AntigravityEngine.isRemoteControlUrl(null))
+    }
+
+    @Test
+    fun isGoogleAuthWebViewUrl_acceptsAllowlistedHttpsAndRejectsHttpOrSpoofed() {
+        assertTrue(AntigravityEngine.isGoogleAuthWebViewUrl("https://accounts.google.com/o/oauth2/v2/auth"))
+        assertTrue(AntigravityEngine.isGoogleAuthWebViewUrl("https://accounts.youtube.com/accounts/SetSID"))
+        assertTrue(AntigravityEngine.isGoogleAuthWebViewUrl("https://myaccount.google.com/"))
+        assertTrue(AntigravityEngine.isGoogleAuthWebViewUrl("https://gds.google.com/web/chip"))
+        assertTrue(AntigravityEngine.isGoogleAuthWebViewUrl("https://ogs.google.com/widget/app"))
+        assertTrue(AntigravityEngine.isGoogleAuthWebViewUrl("https://antigravity.google.com/"))
+        assertTrue(AntigravityEngine.isGoogleAuthWebViewUrl("https://remote.antigravity.google/"))
+
+        assertFalse(AntigravityEngine.isGoogleAuthWebViewUrl("http://accounts.google.com/"))
+        assertFalse(AntigravityEngine.isGoogleAuthWebViewUrl("https://accounts.google.com.evil.com/"))
+        assertFalse(AntigravityEngine.isGoogleAuthWebViewUrl("https://sub.accounts.google.com/"))
+        assertFalse(AntigravityEngine.isGoogleAuthWebViewUrl("https://accounts.google.com@evil.com/"))
+        assertFalse(AntigravityEngine.isGoogleAuthWebViewUrl("https://evil.example.com/"))
+        assertFalse(AntigravityEngine.isGoogleAuthWebViewUrl("https://google.com/"))
+        assertFalse(AntigravityEngine.isGoogleAuthWebViewUrl(""))
+        assertFalse(AntigravityEngine.isGoogleAuthWebViewUrl(null))
+    }
 }

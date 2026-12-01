@@ -105,6 +105,7 @@ class AntigravityMainActivity : AppCompatActivity(), ServiceConnection {
 
     private lateinit var rootView: View
     private lateinit var webView: WebView
+    private var defaultWebViewUserAgent: String? = null
     private lateinit var reconnectBanner: View
     private lateinit var txtReconnectBanner: TextView
     private lateinit var terminalContainer: View
@@ -552,7 +553,29 @@ class AntigravityMainActivity : AppCompatActivity(), ServiceConnection {
         )
     }
 
+    private fun syncWebViewRemoteControlSettings() {
+        val isRemoteControl = AntigravityEngine.isRemoteControlMode(this)
+        runCatching {
+            val cm = CookieManager.getInstance()
+            cm.setAcceptCookie(true)
+            cm.setAcceptThirdPartyCookies(webView, isRemoteControl)
+        }
+        runCatching {
+            val settings = webView.settings
+            if (defaultWebViewUserAgent == null) {
+                defaultWebViewUserAgent = settings.userAgentString
+            }
+            val baseUa = defaultWebViewUserAgent ?: settings.userAgentString
+            settings.userAgentString = if (isRemoteControl) {
+                baseUa.replace("; wv)", ")").replace("Version/4.0 ", "")
+            } else {
+                baseUa
+            }
+        }
+    }
+
     private fun rebindWebViewAllowedOrigins() {
+        syncWebViewRemoteControlSettings()
         registerDocumentStartPersianBidiScript()
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             runCatching { WebViewCompat.removeWebMessageListener(webView, "AntigravityBridge") }
@@ -743,6 +766,7 @@ class AntigravityMainActivity : AppCompatActivity(), ServiceConnection {
         settings.loadWithOverviewMode = true
         settings.setSupportMultipleWindows(true)
         settings.javaScriptCanOpenWindowsAutomatically = true
+        syncWebViewRemoteControlSettings()
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             attachWebMessageListener()
@@ -857,7 +881,13 @@ class AntigravityMainActivity : AppCompatActivity(), ServiceConnection {
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val uri = request?.url ?: return false
-                if (AntigravityFileHelper.isTrustedHubUri(uri.toString())) {
+                val url = uri.toString()
+                if (AntigravityFileHelper.isTrustedHubUri(url)) {
+                    return false
+                }
+                if (AntigravityEngine.isRemoteControlMode(this@AntigravityMainActivity) &&
+                    AntigravityEngine.isGoogleAuthWebViewUrl(url)
+                ) {
                     return false
                 }
                 if (request != null && !request.isForMainFrame) {
@@ -990,8 +1020,12 @@ class AntigravityMainActivity : AppCompatActivity(), ServiceConnection {
                 tempWebView.webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView?, request: WebResourceRequest?): Boolean {
                         val uri = request?.url ?: run { v?.post { cleanupTemp() }; return true }
-                        if (AntigravityFileHelper.isTrustedHubUri(uri.toString())) {
-                            webView.loadUrl(uri.toString())
+                        val url = uri.toString()
+                        if (AntigravityFileHelper.isTrustedHubUri(url) ||
+                            (AntigravityEngine.isRemoteControlMode(this@AntigravityMainActivity) &&
+                                AntigravityEngine.isGoogleAuthWebViewUrl(url))
+                        ) {
+                            webView.loadUrl(url)
                         } else {
                             openExternalUri(uri)
                         }
@@ -1926,7 +1960,49 @@ class AntigravityMainActivity : AppCompatActivity(), ServiceConnection {
 
     private fun showRemoteHubDialog() {
         val currentCustom = AntigravityEngine.getCustomHubUrl(this)
-        val pad = (20 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
+        val pad = (20 * density).toInt()
+        var dialog: AlertDialog? = null
+        val btnRemoteControl = TextView(this).apply {
+            text = getString(R.string.agy_btn_google_remote_control)
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = android.view.Gravity.CENTER
+            setBackgroundResource(R.drawable.agy_btn_primary)
+            isClickable = true
+            isFocusable = true
+            val vPad = (12 * density).toInt()
+            val hPad = (14 * density).toInt()
+            setPadding(hPad, vPad, hPad, vPad)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = (14 * density).toInt()
+            }
+            setOnClickListener {
+                dialog?.dismiss()
+                val remoteUrl = AntigravityEngine.REMOTE_CONTROL_URL
+                AntigravityEngine.setCustomHubUrl(this@AntigravityMainActivity, remoteUrl)
+                rebindWebViewAllowedOrigins()
+                hubViewModel.setCurrentHubUrl(remoteUrl)
+                onboardingContainer.visibility = View.GONE
+                setupContainer.visibility = View.GONE
+                splashContainer.visibility = View.GONE
+                reconnectBanner.visibility = View.GONE
+                webView.visibility = View.VISIBLE
+                if (!terminalController.isVisible()) pillController.setVisible(true)
+                lifecycleScope.launch {
+                    hardResetAndLoadHubUrl(remoteUrl, clearSession = false)
+                }
+                Toast.makeText(
+                    this@AntigravityMainActivity,
+                    getString(R.string.agy_toast_remote_control_connected),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
         val input = android.widget.EditText(this).apply {
             hint = getString(R.string.agy_dialog_remote_hub_hint)
             setText(currentCustom ?: "")
@@ -1936,6 +2012,7 @@ class AntigravityMainActivity : AppCompatActivity(), ServiceConnection {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 2, pad, 0)
+            addView(btnRemoteControl)
             addView(input)
         }
 
@@ -1992,7 +2069,7 @@ class AntigravityMainActivity : AppCompatActivity(), ServiceConnection {
                 }
             }
         }
-        builder.show()
+        dialog = builder.show()
     }
 
     private fun showHubLogsDialog() {

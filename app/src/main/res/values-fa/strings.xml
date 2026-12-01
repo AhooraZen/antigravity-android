@@ -270,6 +270,8 @@
     <string name="agy_dialog_remote_hub_hint">http://192.168.1.10:4400 یا https://hub.example.com</string>
     <string name="agy_btn_connect">اتصال</string>
     <string name="agy_btn_use_local_hub">استفاده از هاب محلی</string>
+    <string name="agy_btn_google_remote_control">استفاده از ریموت کنترل گوگل (antigravity.google.com)</string>
+    <string name="agy_toast_remote_control_connected">متصل به ریموت کنترل گوگل (antigravity.google.com)</string>
     <string name="agy_toast_remote_hub_invalid">لطفاً یک آدرس معتبر http:// یا https:// وارد کنید</string>
     <string name="agy_toast_remote_hub_connected">متصل به هاب ریموت: %1$s</string>
     <string name="agy_toast_remote_hub_unreachable">هاب ریموت در دسترس نیست (%1$s). آدرس یا سرور را بررسی کنید.</string>

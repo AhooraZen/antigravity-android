@@ -244,6 +244,8 @@
     <string name="agy_dialog_remote_hub_hint">http://192.168.1.10:4400 or https://hub.example.com</string>
     <string name="agy_btn_connect">Connect</string>
     <string name="agy_btn_use_local_hub">Use Local Hub</string>
+    <string name="agy_btn_google_remote_control">Use Google Remote Control (antigravity.google.com)</string>
+    <string name="agy_toast_remote_control_connected">Connected to Google Remote Control (antigravity.google.com)</string>
     <string name="agy_toast_remote_hub_invalid">Please enter a valid http:// or https:// Hub URL</string>
     <string name="agy_toast_remote_hub_connected">Connected to Remote Hub: %1$s</string>
     <string name="agy_toast_remote_hub_unreachable">Remote Hub unreachable (%1$s). Check URL or server.</string>

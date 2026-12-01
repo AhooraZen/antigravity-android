@@ -94,6 +94,14 @@ object AntigravityEngine {
     val BASH_BIN: String get() = "$PREFIX_DIR/bin/bash"
     const val HUB_PORT = 4400
     const val BRIDGE_PORT = 4401
+    const val REMOTE_CONTROL_URL = "https://antigravity.google.com/"
+    private val GOOGLE_AUTH_WEBVIEW_HOSTS = setOf(
+        "accounts.google.com",
+        "accounts.youtube.com",
+        "myaccount.google.com",
+        "gds.google.com",
+        "ogs.google.com"
+    )
 
     fun initPaths(context: Context) {
         val dir = context.filesDir?.absolutePath
@@ -190,6 +198,32 @@ object AntigravityEngine {
     }
 
     fun isCustomHubMode(context: Context): Boolean = getCustomHubUrl(context) != null
+
+    fun isRemoteControlUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val uri = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase(java.util.Locale.US) ?: return false
+        if (scheme != "https") return false
+        val host = uri.host?.trim()?.lowercase(java.util.Locale.US)?.trimEnd('.') ?: return false
+        if (host.isEmpty() || host.contains(" ")) return false
+        return host == "antigravity.google.com" ||
+            host.endsWith(".antigravity.google.com") ||
+            host == "antigravity.google" ||
+            host.endsWith(".antigravity.google")
+    }
+
+    fun isRemoteControlMode(context: Context): Boolean = isRemoteControlUrl(getCustomHubUrl(context))
+
+    fun isGoogleAuthWebViewUrl(url: String?): Boolean {
+        if (isRemoteControlUrl(url)) return true
+        if (url.isNullOrBlank()) return false
+        val uri = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase(java.util.Locale.US) ?: return false
+        if (scheme != "https") return false
+        val host = uri.host?.trim()?.lowercase(java.util.Locale.US)?.trimEnd('.') ?: return false
+        if (host.isEmpty() || host.contains(" ")) return false
+        return host in GOOGLE_AUTH_WEBVIEW_HOSTS
+    }
 
     fun getAllowedHubOrigins(context: Context): Set<String> {
         val origins = LinkedHashSet<String>()
