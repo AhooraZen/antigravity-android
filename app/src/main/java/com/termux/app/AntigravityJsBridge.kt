@@ -1185,8 +1185,8 @@ object AntigravityJsBridge {
 
                 var STYLE_ID = 'agy-bidi-style';
                 var BIDI_TARGET_SEL = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, textarea, [contenteditable="true"], [class*="prose"], [class*="markdown"], [data-testid*="message"], [class*="message-content"], [class*="message-body"], [class*="chat-message"]';
-                var CODE_LOCK_SEL = 'pre, code, kbd, samp, .monaco-editor, .xterm, [class*="diff-"], [class*="-diff"], [class*="diffEditor"], [class*="DiffEditor"], [class*="bg-diffEditor"], [class*="terminal-"], [class*="-terminal"], .terminal, [data-testid*="terminal"], [data-testid*="diff"]';
-                var HARD_SKIP_SEL = 'pre, code, kbd, samp, script, style, noscript, svg, .monaco-editor, .xterm, [class*="diff-"], [class*="-diff"], [class*="diffEditor"], [class*="DiffEditor"], [class*="bg-diffEditor"], [class*="terminal-"], [class*="-terminal"], .terminal, [data-testid*="terminal"], [data-testid*="diff"]';
+                var CODE_LOCK_SEL = 'pre, code, kbd, samp, .monaco-editor, .xterm, [class*="diff-"], [class*="-diff"], [class*="diffEditor"], [class*="DiffEditor"], [class*="bg-diffEditor"], [class*="terminal-"], [class*="-terminal"], .terminal, [data-testid*="terminal"]:not([data-testid*="shortcut"]):not([data-testid*="keybind"]):not([role="dialog"] [data-testid*="terminal"]), [data-testid*="diff"]';
+                var HARD_SKIP_SEL = 'pre, code, kbd, samp, script, style, noscript, svg, .monaco-editor, .xterm, [class*="diff-"], [class*="-diff"], [class*="diffEditor"], [class*="DiffEditor"], [class*="bg-diffEditor"], [class*="terminal-"], [class*="-terminal"], .terminal, [data-testid*="terminal"]:not([data-testid*="shortcut"]):not([data-testid*="keybind"]):not([role="dialog"] [data-testid*="terminal"]), [data-testid*="diff"]';
                 var CHAT_PROSE_SEL = '[data-testid="live-user-turn"], [data-testid="live-agent-turn"], [data-testid*="message-content"], [class*="message-content"], [class*="message-body"], .prose, [class*="prose "], [class*=" prose"], [class*="markdown"]';
                 var CHROME_CONTAINER_SEL = '[role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], nav, aside, header, [class*="settings"], [data-testid*="settings"], [class*="sidebar"], [class*="toolbar"], [class*="popover"], [class*="sheet"]';
                 var PANEL_RTL_SEL = '[role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], [class*="popover"], [class*="sheet"], [class*="settings"]';
@@ -1275,7 +1275,16 @@ object AntigravityJsBridge {
                         return 'اعتبار هوش مصنوعی در دسترس: ' + m[1];
                     }
                     if ((m = norm.match(/^Your plan:\s*(.+)$/i))) {
-                        return 'طرح شما: ' + m[1];
+                        return 'طرح شما: ' + m[1].replace(/\bTrial\b/gi, 'آزمایشی');
+                    }
+                    if ((m = norm.match(/^(\d+(?:\.\d+)?)%\s+left$/i))) {
+                        return m[1] + '% باقی‌مانده';
+                    }
+                    if ((m = norm.match(/^(\d+)\s*h\s+limit$/i))) {
+                        return 'سقف ' + m[1] + ' ساعته';
+                    }
+                    if ((m = norm.match(/^Start paid Pro for\s+(.+)$/i))) {
+                        return 'شروع اشتراک پولی Pro برای ' + m[1];
                     }
                     if ((m = norm.match(/^You have used some of your weekly limit,\s*it will fully refresh in\s+(.+?)\.?$/i))) {
                         return 'بخشی از سهمیه هفتگی شما مصرف شده است و در ' + translateDurationFa(m[1]) + ' به‌طور کامل بازنشانی می‌شود.';
@@ -1335,6 +1344,15 @@ object AntigravityJsBridge {
                         }
                         return mName;
                     }
+                    if ((m = norm.match(/^Claude\s+(Opus|Sonnet|Haiku)\s+([0-9.]+)(?:\s*\((Thinking|Minimal|Low|Medium|High|Extra High|Very High|XHigh|Extra|Max)\))?$/i))) {
+                        var claudeFam = { 'opus': 'اوپوس', 'sonnet': 'سونت', 'haiku': 'هایکو' }[m[1].toLowerCase()] || m[1];
+                        var claudeName = 'کلود ' + claudeFam + ' ' + m[2];
+                        if (m[3]) {
+                            var cTag = MODEL_TAG_MAP[m[3].toLowerCase()] || m[3];
+                            return claudeName + ' (' + cTag + ')';
+                        }
+                        return claudeName;
+                    }
                     if ((m = norm.match(/^Yes,\s*and always allow\s+'(.+?)'\s+in this conversation$/i))) {
                         return 'بله، و در این گفت‌وگو همیشه به «' + m[1] + '» اجازه بده';
                     }
@@ -1389,7 +1407,7 @@ object AntigravityJsBridge {
                         css.push(
                             'pre, code, kbd, samp, .monaco-editor, .xterm, ' +
                             '[class*="diff-"], [class*="-diff"], [class*="diffEditor"], [class*="DiffEditor"], [class*="bg-diffEditor"], ' +
-                            '[class*="terminal-"], [class*="-terminal"], .terminal, [data-testid*="terminal"], [data-testid*="diff"] {' +
+                            '[class*="terminal-"], [class*="-terminal"], .terminal, [data-testid*="terminal"]:not([data-testid*="shortcut"]):not([data-testid*="keybind"]):not([role="dialog"] [data-testid*="terminal"]), [data-testid*="diff"] {' +
                             ' direction: ltr !important;' +
                             ' text-align: left !important;' +
                             ' unicode-bidi: isolate !important;' +
@@ -1552,6 +1570,11 @@ object AntigravityJsBridge {
                             if (t && t.length <= 36 && LTR_VALUE_RE.test(t)) {
                                 markChromeDir(el, 'ltr', 'data-agy-kbd');
                             }
+                        } else if (el.childElementCount <= 8) {
+                            var kt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+                            if (kt && kt.length <= 36 && KBD_BADGE_RE.test(kt)) {
+                                markChromeDir(el, 'ltr', 'data-agy-kbd');
+                            }
                         }
                     };
                     checkEl(root);
@@ -1598,6 +1621,12 @@ object AntigravityJsBridge {
                     }
                     if (raw === " in this conversation" && /^Yes,/i.test(full)) {
                         return ' در این گفت‌وگو';
+                    }
+                    if (/^Your plan:\s*$/i.test(raw)) {
+                        return 'طرح شما: ';
+                    }
+                    if (/^\s*left\s*$/i.test(raw) && /\d+(?:\.\d+)?%\s*left$/i.test(full)) {
+                        return ' باقی‌مانده';
                     }
                     return null;
                 }
