@@ -398,7 +398,26 @@ object AntigravityEngine {
                     val tmpLink = File(bridgeDir, "agy_patch.tmp")
                     runCatching { Os.remove(tmpLink.absolutePath) }
                     Os.symlink(patchSo.absolutePath, tmpLink.absolutePath)
-                    tmpLink.renameTo(patchLink)
+                    if (!tmpLink.renameTo(patchLink)) {
+                        runCatching { Os.remove(patchLink.absolutePath) }
+                        Os.symlink(patchSo.absolutePath, patchLink.absolutePath)
+                        runCatching { Os.remove(tmpLink.absolutePath) }
+                    }
+                }
+                if (!patchLink.exists() || !patchLink.canExecute()) {
+                    runCatching {
+                        val tmpCopy = File(bridgeDir, "agy_patch.bin.tmp")
+                        patchSo.copyTo(tmpCopy, overwrite = true)
+                        tmpCopy.setReadable(true, false)
+                        tmpCopy.setExecutable(true, false)
+                        runCatching { Os.chmod(tmpCopy.absolutePath, 0b111101101) } // 0755
+                        runCatching { Os.remove(patchLink.absolutePath) }
+                        if (!tmpCopy.renameTo(patchLink)) {
+                            tmpCopy.copyTo(patchLink, overwrite = true)
+                            tmpCopy.delete()
+                            runCatching { Os.chmod(patchLink.absolutePath, 0b111101101) }
+                        }
+                    }
                 }
             }
 

@@ -283,14 +283,18 @@ data class HubThemeSnapshot(
 
         private fun fromJson(json: JSONObject): HubThemeSnapshot {
             val surface = parseCssColor(json.optString("surfaceBg")) ?: Color.parseColor("#11141A")
-            val dark = json.optBoolean("isDark", isColorDark(surface))
+            // Always derive polarity from the actual rendered surface so a stale or
+            // mismatched JS isDark flag can never paint dark text on a dark sheet.
+            val dark = isColorDark(surface)
             val defaultCard = if (dark) Color.parseColor("#1A1F29") else Color.parseColor("#F8FAFC")
             val defaultBorder = if (dark) Color.parseColor("#2E3646") else Color.parseColor("#CBD5E1")
             val defaultTextPri = if (dark) Color.parseColor("#F2F5FA") else Color.parseColor("#0F172A")
             val defaultTextSec = if (dark) Color.parseColor("#9AA4B2") else Color.parseColor("#475569")
 
-            val card = parseCssColor(json.optString("cardBg")) ?: defaultCard
-            val border = parseCssColor(json.optString("borderColor")) ?: defaultBorder
+            val rawCard = parseCssColor(json.optString("cardBg"))
+            val card = if (rawCard != null && isColorDark(rawCard) == dark) rawCard else defaultCard
+            val rawBorder = parseCssColor(json.optString("borderColor"))
+            val border = if (rawBorder != null && isColorDark(rawBorder) == dark) rawBorder else defaultBorder
             val rawAccent = parseCssColor(json.optString("accentColor"))
             val accent = if (rawAccent != null && isUsableAccent(rawAccent, surface, card)) {
                 rawAccent
@@ -298,9 +302,17 @@ data class HubThemeSnapshot(
                 Color.parseColor("#3B82F6")
             }
             val rawTextPri = parseCssColor(json.optString("textPrimary"))
-            val textPri = if (rawTextPri != null && isColorDark(rawTextPri) != dark) rawTextPri else defaultTextPri
+            val textPri = if (
+                rawTextPri != null &&
+                contrastRatio(rawTextPri, surface) >= 7.0 &&
+                contrastRatio(rawTextPri, card) >= 7.0
+            ) rawTextPri else defaultTextPri
             val rawTextSec = parseCssColor(json.optString("textSecondary"))
-            val textSec = if (rawTextSec != null && isColorDark(rawTextSec) != dark) rawTextSec else defaultTextSec
+            val textSec = if (
+                rawTextSec != null &&
+                contrastRatio(rawTextSec, surface) >= 4.5 &&
+                contrastRatio(rawTextSec, card) >= 4.5
+            ) rawTextSec else defaultTextSec
             val borderW = json.optDouble("borderWidthDp", 1.0).toFloat().coerceIn(0.5f, 3f)
             val radius = json.optDouble("cornerRadiusDp", 18.0).toFloat().coerceIn(8f, 28f)
             val shadow = json.optDouble("shadowDp", 12.0).toFloat().coerceIn(4f, 24f)
@@ -316,6 +328,24 @@ data class HubThemeSnapshot(
                 textSecondary = textSec,
                 isDark = dark
             )
+        }
+
+        private fun relativeLuminance(color: Int): Double {
+            fun linearize(c: Int): Double {
+                val v = c / 255.0
+                return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linearize(Color.red(color)) +
+                0.7152 * linearize(Color.green(color)) +
+                0.0722 * linearize(Color.blue(color))
+        }
+
+        private fun contrastRatio(fg: Int, bg: Int): Double {
+            val l1 = relativeLuminance(fg)
+            val l2 = relativeLuminance(bg)
+            val lighter = maxOf(l1, l2)
+            val darker = minOf(l1, l2)
+            return (lighter + 0.05) / (darker + 0.05)
         }
 
         private fun isUsableAccent(color: Int, surfaceBg: Int, cardBg: Int): Boolean {

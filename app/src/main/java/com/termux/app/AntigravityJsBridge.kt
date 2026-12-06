@@ -367,23 +367,28 @@ object AntigravityJsBridge {
                 }, 250 + wait);
             }
             function detectIsDark(rootCs, bodyCs, surfaceBg) {
+                if (isOpaqueColor(surfaceBg)) {
+                    var m = String(surfaceBg || '').match(/[\d.]+/g);
+                    if (m && m.length >= 3) {
+                        var lum = (0.299 * (+m[0]) + 0.587 * (+m[1]) + 0.114 * (+m[2])) / 255;
+                        return lum < 0.5;
+                    }
+                }
                 try {
                     var cls = String(document.documentElement.className || '') + ' ' +
                         String((document.body && document.body.className) || '');
                     if (/(^|\s)dark(\s|$)/.test(cls)) return true;
                     if (/(^|\s)light(\s|$)/.test(cls)) return false;
-                    var dt = document.documentElement.getAttribute('data-theme') ||
-                        document.documentElement.getAttribute('data-color-mode') || '';
-                    if (dt) return String(dt).toLowerCase().indexOf('dark') >= 0;
+                    var dt = String(
+                        document.documentElement.getAttribute('data-theme') ||
+                        document.documentElement.getAttribute('data-color-mode') || ''
+                    ).toLowerCase();
+                    if (dt.indexOf('dark') >= 0) return true;
+                    if (dt.indexOf('light') >= 0) return false;
                     var scheme = String(rootCs.colorScheme || bodyCs.colorScheme || '').toLowerCase();
                     if (scheme.indexOf('dark') >= 0 && scheme.indexOf('light') < 0) return true;
                     if (scheme.indexOf('light') >= 0 && scheme.indexOf('dark') < 0) return false;
                 } catch (e) {}
-                var m = String(surfaceBg || '').match(/[\d.]+/g);
-                if (m && m.length >= 3) {
-                    var lum = (0.299 * (+m[0]) + 0.587 * (+m[1]) + 0.114 * (+m[2])) / 255;
-                    return lum < 0.5;
-                }
                 return true;
             }
             function snapshotHubTheme() {
